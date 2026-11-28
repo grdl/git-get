@@ -170,6 +170,7 @@ git get <REPOSITORY> [flags]
 
 **Flags:**
 - `-b, --branch <name>` - Branch or tag to checkout after cloning
+- `-D, --depth <int>` - Limit fetch depth to the specified number of commits (0 for full clone, default: 0)
 - `-d, --dump <file>` - Clone multiple repositories from a dump file
 - `-t, --host <host>` - Default host for short repository names (default: github.com)
 - `-r, --root <path>` - Root directory for repositories (default: ~/repositories)
@@ -241,6 +242,7 @@ Use the `GITGET_` prefix with uppercase flag names:
 export GITGET_ROOT=/workspace/repositories
 export GITGET_HOST=gitlab.com
 export GITGET_SKIP_HOST=true
+export GITGET_DEPTH=1
 ```
 
 ### Git Configuration
@@ -251,6 +253,7 @@ Add a `[gitget]` section to your global Git configuration:
 git config --global gitget.root /workspace/repositories
 git config --global gitget.host gitlab.com
 git config --global gitget.skip-host true
+git config --global gitget.depth 1
 ```
 
 Or edit `~/.gitconfig` directly:

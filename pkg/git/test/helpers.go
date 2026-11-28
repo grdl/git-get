@@ -53,6 +53,9 @@ func (r *Repo) setupGitConfig() {
 
 	err = run.Git("config", "user.email", "test@example.com").OnRepo(r.path).AndShutUp()
 	checkFatal(r.t, err)
+
+	err = run.Git("config", "commit.gpgsign", "false").OnRepo(r.path).AndShutUp()
+	checkFatal(r.t, err)
 }
 
 // writeFile writes the content string into a file. If file doesn't exists, it will create it.

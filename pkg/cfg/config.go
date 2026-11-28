@@ -18,6 +18,7 @@ const GitgetPrefix = "gitget"
 // CLI flag keys.
 var (
 	KeyBranch        = "branch"
+	KeyDepth         = "depth"
 	KeyDump          = "dump"
 	KeyDefaultHost   = "host"
 	KeyFetch         = "fetch"
@@ -30,6 +31,7 @@ var (
 // Defaults is a map of default values for config keys.
 var Defaults = map[string]string{
 	KeyDefaultHost:   "github.com",
+	KeyDepth:         "0",
 	KeyOutput:        OutTree,
 	KeyReposRoot:     fmt.Sprintf("~%c%s", filepath.Separator, "repositories"),
 	KeyDefaultScheme: "ssh",

@@ -1,6 +1,7 @@
 package git
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/grdl/git-get/pkg/git/test"
+	"github.com/grdl/git-get/pkg/run"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -449,4 +451,58 @@ func createTestDirTree(t *testing.T) string {
 	}
 
 	return root
+}
+
+func TestCloneDepth(t *testing.T) {
+	t.Parallel()
+
+	t.Run("clone with depth 1", func(t *testing.T) {
+		t.Parallel()
+		src := test.RepoWithBranchAhead(t)
+		targetDir := filepath.Join(test.TempDir(t, ""), "cloned")
+
+		repoURL, err := url.Parse("file://" + src.Path())
+		assert.NoError(t, err)
+
+		opts := &CloneOpts{
+			URL:    repoURL,
+			Path:   targetDir,
+			Depth:  1,
+			Branch: "feature/branch",
+			Quiet:  true,
+		}
+
+		repo, err := Clone(opts)
+		assert.NoError(t, err)
+		assert.NotNil(t, repo)
+
+		countStr, err := run.Git("rev-list", "--count", "HEAD").OnRepo(targetDir).AndCaptureLine()
+		assert.NoError(t, err)
+		assert.Equal(t, "1", countStr)
+	})
+
+	t.Run("clone with depth 0 performs full clone", func(t *testing.T) {
+		t.Parallel()
+		src := test.RepoWithBranchAhead(t)
+		targetDir := filepath.Join(test.TempDir(t, ""), "cloned")
+
+		repoURL, err := url.Parse("file://" + src.Path())
+		assert.NoError(t, err)
+
+		opts := &CloneOpts{
+			URL:    repoURL,
+			Path:   targetDir,
+			Depth:  0,
+			Branch: "feature/branch",
+			Quiet:  true,
+		}
+
+		repo, err := Clone(opts)
+		assert.NoError(t, err)
+		assert.NotNil(t, repo)
+
+		countStr, err := run.Git("rev-list", "--count", "HEAD").OnRepo(targetDir).AndCaptureLine()
+		assert.NoError(t, err)
+		assert.Equal(t, "2", countStr)
+	})
 }

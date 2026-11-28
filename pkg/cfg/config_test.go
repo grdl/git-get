@@ -126,3 +126,73 @@ func testConfigInFlag(t *testing.T) {
 		t.Fatalf("failed to execute command: %v", err)
 	}
 }
+
+type gitconfigWithDepth struct {
+	depthVal string
+}
+
+func (c *gitconfigWithDepth) Get(key string) string {
+	if key == fmt.Sprintf("%s.%s", GitgetPrefix, KeyDepth) {
+		return c.depthVal
+	}
+	return ""
+}
+
+//nolint:paralleltest // Modifies global state (viper, env vars)
+func TestConfigDepth(t *testing.T) {
+	depthEnvName := strings.ToUpper(fmt.Sprintf("%s_%s", GitgetPrefix, KeyDepth))
+
+	t.Run("default depth is 0", func(t *testing.T) {
+		Init(&gitconfigEmpty{})
+		got := viper.GetInt(KeyDepth)
+		if got != 0 {
+			t.Errorf("expected 0; got %d", got)
+		}
+		os.Clearenv()
+		viper.Reset()
+	})
+
+	t.Run("depth from gitconfig", func(t *testing.T) {
+		Init(&gitconfigWithDepth{depthVal: "3"})
+		got := viper.GetInt(KeyDepth)
+		if got != 3 {
+			t.Errorf("expected 3; got %d", got)
+		}
+		os.Clearenv()
+		viper.Reset()
+	})
+
+	t.Run("depth from env var overrides gitconfig", func(t *testing.T) {
+		Init(&gitconfigWithDepth{depthVal: "3"})
+		t.Setenv(depthEnvName, "5")
+		got := viper.GetInt(KeyDepth)
+		if got != 5 {
+			t.Errorf("expected 5; got %d", got)
+		}
+		os.Clearenv()
+		viper.Reset()
+	})
+
+	t.Run("depth from flag overrides env and gitconfig", func(t *testing.T) {
+		Init(&gitconfigWithDepth{depthVal: "3"})
+		t.Setenv(depthEnvName, "5")
+
+		cmd := cobra.Command{}
+		cmd.PersistentFlags().IntP(KeyDepth, "D", 0, "")
+		if err := viper.BindPFlag(KeyDepth, cmd.PersistentFlags().Lookup(KeyDepth)); err != nil {
+			t.Fatalf("failed to bind flag: %v", err)
+		}
+
+		cmd.SetArgs([]string{"-D", "1"})
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("failed to execute command: %v", err)
+		}
+
+		got := viper.GetInt(KeyDepth)
+		if got != 1 {
+			t.Errorf("expected 1; got %d", got)
+		}
+		os.Clearenv()
+		viper.Reset()
+	})
+}
