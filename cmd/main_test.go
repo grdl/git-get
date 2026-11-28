@@ -3,7 +3,11 @@ package main
 import (
 	"os"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/grdl/git-get/pkg/cfg"
+	"github.com/spf13/viper"
 )
 
 //nolint:paralleltest // Tests modifies global state (os.Args) and cannot run in parallel
@@ -260,4 +264,49 @@ func TestHandleDefaultInvocation(t *testing.T) {
 			}
 		})
 	}
+}
+
+//nolint:paralleltest // Modifies global state (viper, os.Args)
+func TestGetCommandDepth(t *testing.T) {
+	t.Run("depth flag with -D shorthand", func(t *testing.T) {
+		viper.Reset()
+		cmd := newGetCommand()
+		cmd.SetArgs([]string{"-D", "5", "test/repo"})
+		// Execute without actually cloning by verifying flags before RunE or error
+		err := cmd.ParseFlags([]string{"-D", "5", "test/repo"})
+		if err != nil {
+			t.Fatalf("unexpected error parsing flags: %v", err)
+		}
+		if got := viper.GetInt(cfg.KeyDepth); got != 5 {
+			t.Errorf("expected depth 5, got %d", got)
+		}
+		viper.Reset()
+	})
+
+	t.Run("depth flag with --depth", func(t *testing.T) {
+		viper.Reset()
+		cmd := newGetCommand()
+		err := cmd.ParseFlags([]string{"--depth", "2", "test/repo"})
+		if err != nil {
+			t.Fatalf("unexpected error parsing flags: %v", err)
+		}
+		if got := viper.GetInt(cfg.KeyDepth); got != 2 {
+			t.Errorf("expected depth 2, got %d", got)
+		}
+		viper.Reset()
+	})
+
+	t.Run("negative depth returns validation error", func(t *testing.T) {
+		viper.Reset()
+		cmd := newGetCommand()
+		cmd.SetArgs([]string{"--depth", "-1", "test/repo"})
+		err := cmd.Execute()
+		if err == nil {
+			t.Fatal("expected error for negative depth, got nil")
+		}
+		if !strings.Contains(err.Error(), "depth cannot be negative") {
+			t.Errorf("expected 'depth cannot be negative' error message, got: %v", err)
+		}
+		viper.Reset()
+	})
 }

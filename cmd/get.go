@@ -29,6 +29,7 @@ func newGetCommand() *cobra.Command {
 	}
 
 	cmd.PersistentFlags().StringP(cfg.KeyBranch, "b", "", "Branch (or tag) to checkout after cloning.")
+	cmd.PersistentFlags().IntP(cfg.KeyDepth, "D", 0, "Limit fetch depth to the specified number of commits (0 for full clone).")
 	cmd.PersistentFlags().StringP(cfg.KeyDefaultHost, "t", cfg.Defaults[cfg.KeyDefaultHost], "Host to use when <REPO> doesn't have a specified host.")
 	cmd.PersistentFlags().StringP(cfg.KeyDefaultScheme, "c", cfg.Defaults[cfg.KeyDefaultScheme], "Scheme to use when <REPO> doesn't have a specified scheme.")
 	cmd.PersistentFlags().StringP(cfg.KeyDump, "d", "", "Path to a dump file listing repos to clone. Ignored when <REPO> argument is used.")
@@ -52,10 +53,16 @@ func runGetCommand(_ *cobra.Command, args []string) error {
 
 	cfg.Expand(cfg.KeyReposRoot)
 
+	depth := viper.GetInt(cfg.KeyDepth)
+	if depth < 0 {
+		return fmt.Errorf("depth cannot be negative: %d", depth)
+	}
+
 	config := &pkg.GetCfg{
 		Branch:    viper.GetString(cfg.KeyBranch),
 		DefHost:   viper.GetString(cfg.KeyDefaultHost),
 		DefScheme: viper.GetString(cfg.KeyDefaultScheme),
+		Depth:     depth,
 		Dump:      viper.GetString(cfg.KeyDump),
 		SkipHost:  viper.GetBool(cfg.KeySkipHost),
 		Root:      viper.GetString(cfg.KeyReposRoot),

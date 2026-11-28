@@ -15,6 +15,7 @@ type GetCfg struct {
 	Branch    string
 	DefHost   string
 	DefScheme string
+	Depth     int
 	Dump      string
 	Root      string
 	SkipHost  bool
@@ -48,6 +49,7 @@ func cloneSingleRepo(conf *GetCfg) error {
 		URL:    url,
 		Path:   filepath.Join(conf.Root, URLToPath(*url, conf.SkipHost)),
 		Branch: conf.Branch,
+		Depth:  conf.Depth,
 	}
 
 	_, err = git.Clone(opts)
@@ -71,6 +73,7 @@ func cloneDumpFile(conf *GetCfg) error {
 			URL:    url,
 			Path:   filepath.Join(conf.Root, URLToPath(*url, conf.SkipHost)),
 			Branch: line.branch,
+			Depth:  conf.Depth,
 		}
 
 		// If target path already exists, skip cloning this repo

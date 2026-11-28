@@ -1,7 +1,14 @@
 package pkg
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/grdl/git-get/pkg/git/test"
+	"github.com/grdl/git-get/pkg/run"
+	"github.com/stretchr/testify/assert"
 )
 
 func TestParsingRefs(t *testing.T) {
@@ -58,4 +65,32 @@ func TestParsingRefs(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCloneDumpFileWithDepth(t *testing.T) {
+	src := test.RepoWithBranchAhead(t)
+	targetRoot := test.TempDir(t, "")
+
+	dumpContent := fmt.Sprintf("file://%s feature/branch\n", src.Path())
+	dumpFile := filepath.Join(test.TempDir(t, ""), "dump.txt")
+	err := os.WriteFile(dumpFile, []byte(dumpContent), 0600)
+	assert.NoError(t, err)
+
+	conf := &GetCfg{
+		Dump:     dumpFile,
+		Root:     targetRoot,
+		Depth:    1,
+		SkipHost: true,
+	}
+
+	err = Get(conf)
+	assert.NoError(t, err)
+
+	parsedURL, err := ParseURL(fmt.Sprintf("file://%s", src.Path()), "", "")
+	assert.NoError(t, err)
+
+	clonedPath := filepath.Join(targetRoot, URLToPath(*parsedURL, true))
+	countStr, err := run.Git("rev-list", "--count", "HEAD").OnRepo(clonedPath).AndCaptureLine()
+	assert.NoError(t, err)
+	assert.Equal(t, "1", countStr)
 }
