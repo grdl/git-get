@@ -117,3 +117,25 @@ func makeMultipleNestedRepos(t *testing.T) string {
 
 	return root
 }
+
+func TestFinderRepoAsRoot(t *testing.T) {
+	t.Parallel()
+
+	root := test.RepoEmpty(t)
+	child := test.RepoEmptyInDir(t, root.Path())
+	test.RepoEmptyInDir(t, child.Path())
+
+	finder := NewRepoFinder(root.Path())
+
+	if err := finder.Find(); err != nil {
+		t.Fatalf("finder.Find() failed: %v", err)
+	}
+
+	paths := make([]string, 0, len(finder.repos))
+
+	for _, repo := range finder.repos {
+		paths = append(paths, repo.path)
+	}
+
+	assert.ElementsMatch(t, []string{root.Path(), child.Path()}, paths)
+}

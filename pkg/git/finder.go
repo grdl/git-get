@@ -50,47 +50,14 @@ func NewRepoFinder(root string) *RepoFinder {
 }
 
 // Find finds git repositories inside a given root path.
-// It doesn't add repositories nested inside other git repos.
+// The root itself can be a repository. Stop descending at each repo below it.
 // Returns error if root repo path can't be found or accessed.
 func (f *RepoFinder) Find() error {
 	if _, err := Exists(f.root); err != nil {
 		return fmt.Errorf("failed to access root path: %w", err)
 	}
 
-	err := filepath.WalkDir(f.root, func(path string, dir fs.DirEntry, err error) error {
-		// Handle walk errors
-		if err != nil {
-			// Skip permission errors but continue walking
-			if os.IsPermission(err) {
-				return nil // Skip this path but continue
-			}
-
-			return fmt.Errorf("failed to walk %s: %w", path, err)
-		}
-
-		// Only process directories
-		if !dir.IsDir() {
-			return nil
-		}
-
-		// Case 1: We're looking at a .git directory itself
-		if dir.Name() == dotgit {
-			parentPath := filepath.Dir(path)
-			f.addIfOk(parentPath)
-
-			return fs.SkipDir // Skip the .git directory contents
-		}
-
-		// Case 2: Check if this directory contains a .git subdirectory
-		gitPath := filepath.Join(path, dotgit)
-		if _, err := os.Stat(gitPath); err == nil {
-			f.addIfOk(path)
-
-			return fs.SkipDir // Skip this directory's contents since it's a repo
-		}
-
-		return nil // Continue walking
-	})
+	err := filepath.WalkDir(f.root, f.visit)
 	if err != nil {
 		return fmt.Errorf("failed to walk directory tree: %w", err)
 	}
@@ -149,6 +116,45 @@ func statusWorker(fetch bool, reposChan <-chan *Repo, statusChan chan<- *Status)
 	for repo := range reposChan {
 		statusChan <- repo.LoadStatus(fetch)
 	}
+}
+
+func (f *RepoFinder) visit(path string, dir fs.DirEntry, err error) error {
+	// Handle walk errors
+	if err != nil {
+		// Skip permission errors but continue walking
+		if os.IsPermission(err) {
+			return nil // Skip this path but continue
+		}
+
+		return fmt.Errorf("failed to walk %s: %w", path, err)
+	}
+
+	// Only process directories
+	if !dir.IsDir() {
+		return nil
+	}
+
+	// Case 1: We're looking at a .git directory itself
+	if dir.Name() == dotgit {
+		// A parent visited by WalkDir was already checked below.
+		if path == f.root {
+			f.addIfOk(filepath.Dir(path))
+		}
+
+		return fs.SkipDir // Skip the .git directory contents
+	}
+
+	// Case 2: Check if this directory contains a .git subdirectory
+	gitPath := filepath.Join(path, dotgit)
+	if _, err := os.Stat(gitPath); err == nil {
+		f.addIfOk(path)
+
+		if path != f.root {
+			return fs.SkipDir
+		}
+	}
+
+	return nil // Continue walking
 }
 
 // addIfOk adds the found repo to the repos slice if it can be opened.
